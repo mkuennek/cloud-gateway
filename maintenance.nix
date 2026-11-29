@@ -46,6 +46,8 @@ let
 in {
   systemd.services.gateway-nightly-update = {
     description = "Build, activate, health-check and publish gateway updates";
+    restartIfChanged = false;
+    stopIfChanged = false;
     path = [ pkgs.git pkgs.nix pkgs.coreutils pkgs.curl pkgs.systemd ];
     serviceConfig = {
       Type = "oneshot";
