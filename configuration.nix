@@ -58,6 +58,22 @@
     recommendedProxySettings = true;
     recommendedTlsSettings = true;
     clientMaxBodySize = "4g";
+    # roadtrip-ai.de logs requests to its own file, kept two weeks (its privacy policy
+    # promises that); every other site keeps the shared access.log and its rotation.
+    commonHttpConfig = ''
+      map $host $roadtrip_ai_log {
+        roadtrip-ai.de 1;
+        www.roadtrip-ai.de 1;
+        default 0;
+      }
+      map $host $shared_access_log {
+        roadtrip-ai.de 0;
+        www.roadtrip-ai.de 0;
+        default 1;
+      }
+      access_log /var/log/nginx/access.log combined if=$shared_access_log;
+      access_log /var/log/nginx/roadtrip-ai/access.log combined if=$roadtrip_ai_log;
+    '';
     virtualHosts."kuenneke.cloud" = {
       addSSL = true;
       enableACME = true;
@@ -133,6 +149,7 @@
       # other names under this domain are not guaranteed to serve TLS.
       extraConfig = ''
         add_header Strict-Transport-Security "max-age=31536000" always;
+        error_log /var/log/nginx/roadtrip-ai/error.log;
       '';
       locations."/" = {
         proxyPass = "http://localhost:3000";
@@ -148,6 +165,9 @@
       forceSSL = true;
       enableACME = true;
       globalRedirect = "roadtrip-ai.de";
+      extraConfig = ''
+        error_log /var/log/nginx/roadtrip-ai/error.log;
+      '';
     };
     # Synology Drive desktop clients use a proprietary TCP protocol on 6690.
     # Do not terminate TLS here: the protocol starts plaintext and upgrades
@@ -164,6 +184,24 @@
       }
     '';
   };
+  # roadtrip-ai.de request logs: daily, 14 days in all (see commonHttpConfig above).
+  systemd.tmpfiles.rules = [ "d /var/log/nginx/roadtrip-ai 0750 nginx nginx -" ];
+  services.logrotate.settings.nginx-roadtrip-ai = {
+    files = "/var/log/nginx/roadtrip-ai/*.log";
+    frequency = "daily";
+    rotate = 13;
+    compress = true;
+    delaycompress = true;
+    missingok = true;
+    notifempty = true;
+    sharedscripts = true;
+    postrotate = ''
+      if ${pkgs.systemd}/bin/systemctl --quiet is-active nginx.service && [ -s /run/nginx/nginx.pid ]; then
+        ${pkgs.systemd}/bin/systemctl kill --kill-whom=main --signal=USR1 nginx.service
+      fi
+    '';
+  };
+
   security.acme = {
     acceptTerms = true;
     defaults.email = "michael@kuenneke.cloud";
