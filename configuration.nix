@@ -94,7 +94,7 @@
       forceSSL = true;
       enableACME = true;
       locations."/" = {
-        proxyPass = "http://aorus.tailb573c.ts.net:8096";
+        proxyPass = "http://100.103.251.4:8096";
         proxyWebsockets = true;
       };
     };
@@ -102,7 +102,7 @@
       addSSL = true;
       enableACME = true;
       locations."/" = {
-        proxyPass = "http://aorus.tailb573c.ts.net:8088";
+        proxyPass = "http://100.103.251.4:8088";
         proxyWebsockets = true;
       };
     };
